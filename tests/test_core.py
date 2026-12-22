@@ -15,10 +15,11 @@ with open(config_path, 'r') as file:
     SAMPLE_CONFIG = json.load(file)
 
 
-# aggressively limit the number of records to limit the number of child stream fetches and reduce 
+# limit the number of records to limit the number of child stream fetches and reduce
 # overall number of API requests for a test run
 TEST_SUITE_CONFIG = SuiteConfig(
-    max_records_limit=2 
+    # must be higher than the version count of an order: the sync stops at the limit, before it writes the order itself
+    max_records_limit=50
 )
 
 # Run standard built-in tap tests from the SDK:

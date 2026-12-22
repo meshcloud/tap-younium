@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from tap_younium.client import YouniumStream
+from tap_younium.pagination import MAX_PAGE_SIZE, PlainArrayPaginator
 
 SCHEMAS_DIR = Path(__file__).parent / Path("./schemas")
 
@@ -33,6 +34,17 @@ class OrderStream(YouniumStream):
 
         return schema
 
+# base class for the versions of an order
+class OrderVersionsStream(OrderStream):
+    records_jsonpath = "$[*]"  # the versions resource returns plain arrays
+
+    def get_new_paginator(self) -> PlainArrayPaginator:
+        return PlainArrayPaginator()
+
+    def get_url_params(self, context: dict | None, next_page_token: int) -> dict:
+        # without a pageSize, Younium returns only 20 versions and does not tell us that there are more
+        return {"pageNumber": next_page_token, "pageSize": MAX_PAGE_SIZE}
+
 class SubscriptionsStream(OrderStream):
     name = "subscriptions"
     path = "/Subscriptions"
@@ -43,15 +55,13 @@ class SubscriptionsStream(OrderStream):
             "orderNumber": record["orderNumber"],
         }
 
-class SubscriptionVersionsStream(OrderStream):
+class SubscriptionVersionsStream(OrderVersionsStream):
     name = "subscription_versions"
     path = "/Subscriptions/{orderNumber}/versions"
     
     parent_stream_type = SubscriptionsStream
     ignore_parent_replication_keys = True
     state_partitioning_keys = []
-
-    records_jsonpath = "$[*]"  # the versions resource returns plain arrays
 
 class SalesOrdersStream(OrderStream):
     name = "sales_orders"
@@ -63,15 +73,13 @@ class SalesOrdersStream(OrderStream):
             "orderNumber": record["orderNumber"],
         }
 
-class SalesOrderVersionsStream(OrderStream):
+class SalesOrderVersionsStream(OrderVersionsStream):
     name = "sales_order_versions"
     path = "/SalesOrders/{orderNumber}/versions"
     
     parent_stream_type = SalesOrdersStream
     ignore_parent_replication_keys = True
     state_partitioning_keys = []
-
-    records_jsonpath = "$[*]"  # the versions resource returns plain arrays
 
     
 class InvoicesStream(YouniumStream):
